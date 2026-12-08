@@ -94,15 +94,92 @@ resource "aws_elasticache_replication_group" "redis" {
   user_group_ids     = [aws_elasticache_user_group.cart.user_group_id]
 
   at_rest_encryption_enabled = true
+  kms_key_id                 = aws_kms_key.data.arn
   transit_encryption_enabled = true
 
   apply_immediately = true
 }
 
 resource "aws_kms_key" "data" {
-  description             = "Encrypts ${var.environment} ShopSphere data-service secrets"
+  description             = "Encrypts ${var.environment} ShopSphere Redis, MSK, and data-service secrets"
   enable_key_rotation     = true
   deletion_window_in_days = 7
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "Allow account administration"
+        Effect = "Allow"
+        Principal = {
+          AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"
+        }
+        Action   = "kms:*"
+        Resource = "*"
+      },
+      {
+        Sid    = "Allow ElastiCache to encrypt Redis at rest"
+        Effect = "Allow"
+        Principal = {
+          Service = "elasticache.amazonaws.com"
+        }
+        Action = [
+          "kms:Decrypt",
+          "kms:DescribeKey",
+          "kms:CreateGrant",
+          "kms:GenerateDataKey",
+        ]
+        Resource = "*"
+        Condition = {
+          StringEquals = {
+            "kms:ViaService" = "elasticache.${var.aws_region}.amazonaws.com"
+          }
+        }
+      },
+      {
+        Sid    = "Allow MSK to encrypt brokers at rest"
+        Effect = "Allow"
+        Principal = {
+          Service = "kafka.amazonaws.com"
+        }
+        Action = [
+          "kms:Decrypt",
+          "kms:DescribeKey",
+          "kms:CreateGrant",
+          "kms:GenerateDataKey",
+        ]
+        Resource = "*"
+        Condition = {
+          StringEquals = {
+            "kms:ViaService" = "kafka.${var.aws_region}.amazonaws.com"
+          }
+        }
+      },
+      {
+        Sid    = "Allow Secrets Manager to encrypt data-service secrets"
+        Effect = "Allow"
+        Principal = {
+          Service = "secretsmanager.amazonaws.com"
+        }
+        Action = [
+          "kms:Decrypt",
+          "kms:DescribeKey",
+          "kms:GenerateDataKey",
+          "kms:CreateGrant",
+        ]
+        Resource = "*"
+        Condition = {
+          StringEquals = {
+            "kms:ViaService" = "secretsmanager.${var.aws_region}.amazonaws.com"
+          }
+        }
+      },
+    ]
+  })
+
+  tags = {
+    Name = "${var.environment}-${var.project_name}-data"
+  }
 }
 
 resource "aws_kms_alias" "data" {

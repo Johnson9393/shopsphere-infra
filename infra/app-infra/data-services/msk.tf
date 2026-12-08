@@ -58,6 +58,8 @@ resource "aws_msk_cluster" "this" {
   }
 
   encryption_info {
+    encryption_at_rest_kms_key_arn = aws_kms_key.data.arn
+
     encryption_in_transit {
       client_broker = "TLS"
       in_cluster    = true
