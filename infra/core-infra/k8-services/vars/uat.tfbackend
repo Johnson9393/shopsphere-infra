@@ -1,3 +1,0 @@
-bucket = "shopsphere-tfstate-nonprod-use1"
-key    = "nonprod/uat/core-infra/k8-services/terraform.tfstate"
-region = "us-east-1"
