@@ -47,6 +47,7 @@ resource "aws_secretsmanager_secret" "cognito" {
   name        = "${var.project_name}/${var.environment}/cognito"
   description = "Cognito user pool for ${var.environment}. No password is stored."
   kms_key_id  = aws_kms_key.data.arn
+  recovery_window_in_days = 0
 }
 
 resource "aws_secretsmanager_secret_version" "cognito" {

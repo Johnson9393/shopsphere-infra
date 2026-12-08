@@ -69,6 +69,7 @@ resource "aws_secretsmanager_secret" "kafka" {
   name        = "${var.project_name}/${var.environment}/kafka"
   description = "MSK bootstrap brokers for ${var.environment}. Clients authenticate with IAM."
   kms_key_id  = aws_kms_key.data.arn
+  recovery_window_in_days = 0
 }
 
 resource "aws_secretsmanager_secret_version" "kafka" {

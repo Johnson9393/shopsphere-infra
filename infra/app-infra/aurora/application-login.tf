@@ -9,6 +9,7 @@ resource "aws_secretsmanager_secret" "application" {
   name        = "${var.project_name}/${each.key}/aurora"
   description = "${each.key} database login. The password is written by the rotation Lambda."
   kms_key_id  = aws_kms_key.master.arn
+  recovery_window_in_days = 0
 }
 
 locals {
@@ -34,4 +35,5 @@ resource "aws_secretsmanager_secret" "service" {
   name        = "${var.project_name}/${each.value.env}/${each.value.service}"
   description = "${each.value.service} database login for ${each.value.env}. The password is written by the rotation Lambda."
   kms_key_id  = aws_kms_key.master.arn
+  recovery_window_in_days = 0
 }

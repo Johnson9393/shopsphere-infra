@@ -38,6 +38,7 @@ resource "aws_secretsmanager_secret" "connection" {
 
   name        = "${var.project_name}/${local.cluster_env}/aurora-connection"
   description = "Aurora endpoints for ${var.cluster_identifier}. The password stays in the Aurora-managed secret."
+  recovery_window_in_days = 0
 }
 
 resource "aws_secretsmanager_secret_version" "connection" {

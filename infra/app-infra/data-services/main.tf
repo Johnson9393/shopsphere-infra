@@ -25,23 +25,38 @@ resource "aws_elasticache_subnet_group" "redis" {
 }
 
 locals {
-  redis_user_id              = "${var.environment}-${var.project_name}-cart"
+  redis_user_id = "${var.environment}-${var.project_name}-cart"
+  # ElastiCache cluster name (replication group): writer, reader, and failover.
   redis_replication_group_id = "${var.environment}-${var.project_name}"
 }
 
-# The account already has a default Redis user. CreateUser would fail, so each
-# environment turns that user off. A connection without the IAM user is rejected.
-resource "terraform_data" "lock_default_redis_user" {
-  triggers_replace = {
-    region = var.aws_region
-    access = "off -@all"
-  }
+# # The account already has a default Redis user. CreateUser would fail, so each
+# # environment turns that user off. A connection without the IAM user is rejected.
+# resource "terraform_data" "lock_default_redis_user" {
+#   triggers_replace = {
+#     region = var.aws_region
+#     access = "off -@all"
+#   }
 
-  provisioner "local-exec" {
-    command = "aws elasticache modify-user --region ${var.aws_region} --user-id default --access-string 'off -@all' --authentication-mode Type=no-password-required"
+#   provisioner "local-exec" {
+#     command = "aws elasticache modify-user --region ${var.aws_region} --user-id default --access-string 'off -@all' --authentication-mode Type=no-password-required"
+#   }
+# }
+
+# Commented cuz shouldn't not modify default user. Instead, create a new user and use that for the cart service. The default user is still available for other services that don't need IAM auth.
+
+# Custom default user that is off and client send no username then access string = off will reject and no commands are allowed. We are doing this cux default user has highest priveleges. 
+resource "aws_elasticache_user" "default" {
+  user_id       = "${var.environment}-${var.project_name}-default"
+  user_name     = "default"
+  engine        = "redis"
+  access_string = "off -@all"
+  authentication_mode {
+    type = "no-password-required"
   }
 }
 
+# Only user that are allowed to access redis is cart user with IAM auth. The default user is off and no access.
 resource "aws_elasticache_user" "cart" {
   user_id       = local.redis_user_id
   user_name     = local.redis_user_id
@@ -55,10 +70,9 @@ resource "aws_elasticache_user" "cart" {
 
 resource "aws_elasticache_user_group" "cart" {
   engine        = "REDIS"
+  # Login list for this cache. The id reuses the cluster name; it is not the cluster.
   user_group_id = local.redis_replication_group_id
-  user_ids      = ["default", aws_elasticache_user.cart.user_id]
-
-  depends_on = [terraform_data.lock_default_redis_user]
+  user_ids      = [aws_elasticache_user.default.user_id, aws_elasticache_user.cart.user_id]
 }
 
 resource "aws_elasticache_replication_group" "redis" {
@@ -100,6 +114,7 @@ resource "aws_secretsmanager_secret" "redis" {
   name        = "${var.project_name}/${var.environment}/elasticache"
   description = "ElastiCache endpoint for ${var.environment}. Authentication is IAM."
   kms_key_id  = aws_kms_key.data.arn
+  recovery_window_in_days = 0
 }
 
 resource "aws_secretsmanager_secret_version" "redis" {
@@ -118,6 +133,7 @@ resource "aws_secretsmanager_secret" "cart" {
   name        = "${var.project_name}/${var.environment}/cart-service"
   description = "Cart service Redis endpoint for ${var.environment}. Authentication is IAM."
   kms_key_id  = aws_kms_key.data.arn
+  recovery_window_in_days = 0
 }
 
 resource "aws_secretsmanager_secret_version" "cart" {
