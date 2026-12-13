@@ -155,7 +155,9 @@ resource "aws_iam_policy" "terraform_dev" {
           "s3:GetBucketAcl",
           "s3:GetObject",
           "s3:DeleteObject",
-          "s3:Get*"
+          "s3:Get*",
+          "s3:ListBucketVersions",
+          "s3:DeleteObjectVersion",
         ]
         Resource = [
           "arn:aws:s3:::*-flow-logs-${local.account_id}",
