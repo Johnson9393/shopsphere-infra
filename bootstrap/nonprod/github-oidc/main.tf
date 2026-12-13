@@ -100,10 +100,10 @@ resource "aws_iam_policy" "terraform_dev" {
         Resource = "*"
       },
       {
-        Sid       = "DevStateList"
-        Effect    = "Allow"
-        Action    = ["s3:ListBucket"]
-        Resource  = "arn:aws:s3:::shopsphere-tfstate-nonprod-use1"
+        Sid      = "DevStateList"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = "arn:aws:s3:::shopsphere-tfstate-nonprod-use1"
         Condition = {
           StringLike = {
             "s3:prefix" = ["core-infra/dev/*", "app-infra/dev/*"]
@@ -154,7 +154,8 @@ resource "aws_iam_policy" "terraform_dev" {
           "s3:PutBucketTagging",
           "s3:GetBucketAcl",
           "s3:GetObject",
-          "s3:DeleteObject"
+          "s3:DeleteObject",
+          "s3:Get*"
         ]
         Resource = [
           "arn:aws:s3:::*-flow-logs-${local.account_id}",
@@ -193,10 +194,15 @@ resource "aws_iam_policy" "terraform_dev" {
           "ec2:AuthorizeSecurityGroupEgress",
           "ec2:RevokeSecurityGroupIngress",
           "ec2:RevokeSecurityGroupEgress",
+          "ec2:DisassociateAddress",
           "ec2:CreateFlowLogs",
           "ec2:DeleteFlowLogs",
           "ec2:CreateTags",
-          "ec2:DeleteTags"
+          "ec2:DeleteTags",
+          "logs:CreateLogDelivery",
+          "logs:DeleteLogDelivery",
+          "logs:GetLogDelivery",
+          "logs:ListLogDeliveries"
         ]
         Resource = "*"
       },
@@ -509,7 +515,8 @@ resource "aws_iam_policy" "terraform_dev_plan" {
           "s3:GetBucketPublicAccessBlock",
           "s3:GetBucketOwnershipControls",
           "s3:GetLifecycleConfiguration",
-          "s3:GetBucketTagging"
+          "s3:GetBucketTagging",
+          "s3:Get*"
         ]
         Resource = [
           "arn:aws:s3:::shopsphere-tfstate-nonprod-use1",
