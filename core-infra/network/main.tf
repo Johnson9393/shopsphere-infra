@@ -1,5 +1,5 @@
 module "network" {
-  source = "git::https://github.com/Johnson9393/aws-vpc-module.git?ref=v1.2.0"
+  source = "git::https://github.com/Johnson9393/aws-vpc-module.git?ref=v1.3.0"
 
   vpc_name   = local.name
   vpc_cidr   = var.vpc_cidr
