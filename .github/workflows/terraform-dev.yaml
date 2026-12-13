@@ -1,0 +1,110 @@
+name: Terraform Dev
+
+on:
+  pull_request:
+    paths:
+      - "core-infra/dev/**"
+      - "app-infra/dev/**"
+      - ".github/workflows/terraform-dev.yaml"
+  push:
+    branches: [main]
+    paths:
+      - "core-infra/dev/**"
+      - "app-infra/dev/**"
+      - ".github/workflows/terraform-dev.yaml"
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: terraform-dev-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request'
+    name: Plan
+    runs-on: ubuntu-latest
+    environment: dev-plan
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.0
+
+      - name: Plan Dev roots
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          roots=(
+            core-infra/dev/network
+            core-infra/dev/eks
+            core-infra/dev/aurora
+            app-infra/dev
+          )
+          found=0
+          for root in "${roots[@]}"; do
+            files=("${root}"/*.tf)
+            if [ ${#files[@]} -eq 0 ]; then
+              continue
+            fi
+            found=1
+            echo "::group::${root}"
+            terraform -chdir="${root}" init -input=false
+            terraform -chdir="${root}" plan -input=false -lock-timeout=5m -no-color
+            echo "::endgroup::"
+          done
+          if [ "${found}" -eq 0 ]; then
+            echo "No Dev Terraform roots yet."
+          fi
+
+  apply:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: Apply
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.0
+
+      - name: Apply Dev roots
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          roots=(
+            core-infra/dev/network
+            core-infra/dev/eks
+            core-infra/dev/aurora
+            app-infra/dev
+          )
+          found=0
+          for root in "${roots[@]}"; do
+            files=("${root}"/*.tf)
+            if [ ${#files[@]} -eq 0 ]; then
+              continue
+            fi
+            found=1
+            echo "::group::${root}"
+            terraform -chdir="${root}" init -input=false
+            terraform -chdir="${root}" plan -input=false -lock-timeout=5m -out=tfplan
+            terraform -chdir="${root}" apply -input=false -lock-timeout=5m tfplan
+            echo "::endgroup::"
+          done
+          if [ "${found}" -eq 0 ]; then
+            echo "No Dev Terraform roots yet."
+          fi
