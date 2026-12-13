@@ -3,15 +3,31 @@ name: Terraform Dev
 on:
   pull_request:
     paths:
-      - "core-infra/dev/**"
+      - "core-infra/network/**"
       - "app-infra/dev/**"
       - ".github/workflows/terraform-dev.yaml"
   push:
     branches: [main]
     paths:
-      - "core-infra/dev/**"
+      - "core-infra/network/**"
       - "app-infra/dev/**"
       - ".github/workflows/terraform-dev.yaml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        type: choice
+        options:
+          - dev
+      action:
+        description: Apply creates or updates. Destroy tears the lab down.
+        required: true
+        type: choice
+        default: apply
+        options:
+          - apply
+          - destroy
 
 permissions:
   id-token: write
@@ -44,10 +60,7 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           roots=(
-            core-infra/dev/network
-            core-infra/dev/eks
-            core-infra/dev/aurora
-            app-infra/dev
+            core-infra/network
           )
           found=0
           for root in "${roots[@]}"; do
@@ -57,8 +70,8 @@ jobs:
             fi
             found=1
             echo "::group::${root}"
-            terraform -chdir="${root}" init -input=false
-            terraform -chdir="${root}" plan -input=false -lock-timeout=5m -no-color
+            terraform -chdir="${root}" init -input=false -backend-config=environments/dev/backend.hcl
+            terraform -chdir="${root}" plan -input=false -lock-timeout=5m -no-color -var-file=environments/dev/dev.tfvars
             echo "::endgroup::"
           done
           if [ "${found}" -eq 0 ]; then
@@ -87,10 +100,7 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           roots=(
-            core-infra/dev/network
-            core-infra/dev/eks
-            core-infra/dev/aurora
-            app-infra/dev
+            core-infra/network
           )
           found=0
           for root in "${roots[@]}"; do
@@ -100,11 +110,68 @@ jobs:
             fi
             found=1
             echo "::group::${root}"
-            terraform -chdir="${root}" init -input=false
-            terraform -chdir="${root}" plan -input=false -lock-timeout=5m -out=tfplan
+            terraform -chdir="${root}" init -input=false -backend-config=environments/dev/backend.hcl
+            terraform -chdir="${root}" plan -input=false -lock-timeout=5m -out=tfplan -var-file=environments/dev/dev.tfvars
             terraform -chdir="${root}" apply -input=false -lock-timeout=5m tfplan
             echo "::endgroup::"
           done
           if [ "${found}" -eq 0 ]; then
             echo "No Dev Terraform roots yet."
+          fi
+
+  manual:
+    if: github.event_name == 'workflow_dispatch'
+    name: Manual ${{ inputs.action }} (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.0
+
+      - name: ${{ inputs.action }} ${{ inputs.environment }}
+        env:
+          TF_ENV: ${{ inputs.environment }}
+          TF_ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          roots=(
+            core-infra/network
+          )
+          if [ "${TF_ACTION}" = "destroy" ]; then
+            # Destroy dependents before the VPC when more roots exist.
+            reversed=()
+            for ((i=${#roots[@]}-1; i>=0; i--)); do
+              reversed+=("${roots[i]}")
+            done
+            roots=("${reversed[@]}")
+          fi
+          found=0
+          for root in "${roots[@]}"; do
+            files=("${root}"/*.tf)
+            if [ ${#files[@]} -eq 0 ]; then
+              continue
+            fi
+            found=1
+            echo "::group::${TF_ACTION} ${root} (${TF_ENV})"
+            terraform -chdir="${root}" init -input=false -backend-config="environments/${TF_ENV}/backend.hcl"
+            if [ "${TF_ACTION}" = "destroy" ]; then
+              terraform -chdir="${root}" plan -destroy -input=false -lock-timeout=5m -out=tfplan -var-file="environments/${TF_ENV}/${TF_ENV}.tfvars"
+            else
+              terraform -chdir="${root}" plan -input=false -lock-timeout=5m -out=tfplan -var-file="environments/${TF_ENV}/${TF_ENV}.tfvars"
+            fi
+            terraform -chdir="${root}" apply -input=false -lock-timeout=5m tfplan
+            echo "::endgroup::"
+          done
+          if [ "${found}" -eq 0 ]; then
+            echo "No Terraform roots yet."
+            exit 1
           fi
