@@ -38,7 +38,7 @@ resource "aws_kms_alias" "eks" {
   target_key_id = aws_kms_key.eks[0].key_id
 }
 module "eks" {
-  source = "git::https://github.com/Johnson9393/aws-eks-module.git?ref=v1.1.0"
+  source = "git::https://github.com/Johnson9393/aws-eks-module.git?ref=v1.1.1"
   env           = var.environment
   cluster_name  = local.name
   cluster_version = var.cluster_version
