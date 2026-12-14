@@ -4,12 +4,14 @@ on:
   pull_request:
     paths:
       - "core-infra/network/**"
+      - "core-infra/eks/**"
       - "app-infra/dev/**"
       - ".github/workflows/terraform-dev.yaml"
   push:
     branches: [main]
     paths:
       - "core-infra/network/**"
+      - "core-infra/eks/**"
       - "app-infra/dev/**"
       - ".github/workflows/terraform-dev.yaml"
   workflow_dispatch:
@@ -61,6 +63,7 @@ jobs:
           shopt -s nullglob
           roots=(
             core-infra/network
+            core-infra/eks
           )
           found=0
           for root in "${roots[@]}"; do
