@@ -257,13 +257,18 @@ resource "aws_iam_policy" "terraform_dev" {
         Resource = "*"
       },
       {
+        Sid      = "DescribeLogGroups"
+        Effect   = "Allow"
+        Action   = ["logs:DescribeLogGroups"]
+        Resource = "*"
+      },
+      {
         Sid    = "Logs"
         Effect = "Allow"
         Action = [
           "logs:CreateLogGroup",
           "logs:DeleteLogGroup",
           "logs:PutRetentionPolicy",
-          "logs:DescribeLogGroups",
           "logs:ListTagsForResource",
           "logs:TagResource",
           "logs:UntagResource"
@@ -307,7 +312,8 @@ resource "aws_iam_policy" "terraform_dev_platform" {
           "kms:GenerateDataKey",
           "kms:CreateAlias",
           "kms:DeleteAlias",
-          "kms:UpdateAlias"
+          "kms:UpdateAlias",
+          "kms:ListResourceTags"
         ]
         Resource = "*"
       },
@@ -338,6 +344,7 @@ resource "aws_iam_policy" "terraform_dev_platform" {
         Sid    = "DevIam"
         Effect = "Allow"
         Action = [
+          "iam:ListInstanceProfilesForRole",
           "iam:GetRole",
           "iam:CreateRole",
           "iam:DeleteRole",
@@ -402,6 +409,12 @@ resource "aws_iam_policy" "terraform_dev_platform" {
             ]
           }
         }
+      },
+      {
+        Sid      = "GetServiceLinkedRoles"
+        Effect   = "Allow"
+        Action   = ["iam:GetRole"]
+        Resource = "arn:aws:iam::${local.account_id}:role/aws-service-role/*"
       },
       {
         Sid    = "DenyPipelineRoles"
