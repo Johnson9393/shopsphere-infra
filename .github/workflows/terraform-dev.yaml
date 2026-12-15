@@ -105,6 +105,7 @@ jobs:
           shopt -s nullglob
           roots=(
             core-infra/network
+            core-infra/eks
           )
           found=0
           for root in "${roots[@]}"; do
@@ -149,6 +150,7 @@ jobs:
           shopt -s nullglob
           roots=(
             core-infra/network
+            core-infra/eks
           )
           if [ "${TF_ACTION}" = "destroy" ]; then
             # Destroy dependents before the VPC when more roots exist.
