@@ -4,12 +4,14 @@ on:
   pull_request:
     paths:
       - "core-infra/network/**"
+      - "core-infra/eks/**"
       - "app-infra/dev/**"
       - ".github/workflows/terraform-dev.yaml"
   push:
     branches: [main]
     paths:
       - "core-infra/network/**"
+      - "core-infra/eks/**"
       - "app-infra/dev/**"
       - ".github/workflows/terraform-dev.yaml"
   workflow_dispatch:
@@ -54,6 +56,7 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.12.0
+          terraform_wrapper: false
 
       - name: Plan Dev roots
         run: |
@@ -61,6 +64,7 @@ jobs:
           shopt -s nullglob
           roots=(
             core-infra/network
+            core-infra/eks
           )
           found=0
           for root in "${roots[@]}"; do
